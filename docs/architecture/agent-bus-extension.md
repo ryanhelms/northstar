@@ -14,28 +14,44 @@ stale_after: "2027-06-09T00:00:00Z"
 
 `agent-bus` enforces a strict **transport-only** boundary — roadmap logic, GitHub API calls, and task semantics must never be added to `agent-bus` core. Instead, Northstar plugs directly into `agent-bus`'s existing **Backbone Extension Framework** (`ExtensionHost`) via two zero-coupling contracts:
 
-## 1. Native `SubprocessExtension` Bridge (`node scripts/northstar.mts extension`)
+## 1. Installable GitHub Release Package (`extension.json` v1 + NATS JetStream)
 
-`lib/runtime/agent-bus-extension.mts` implements `agent-bus`'s exact `SubprocessProtocolVersion = 1` wire protocol (`initialize`, `event`, `eventBatch`, `pollInbound`, `ackInbound`, `nackInbound`, `health`, `shutdown`).
+Northstar packages `northstar-bridge` as a portable, SHA-256-verified GitHub Release extension bundle (`scripts/package-extension.mts` + `.github/workflows/release-extension.yml`):
 
-Register Northstar in your user-local `agent-bus` config (`~/.config/agent-bus/config.json`) with SHA-256 pinning and room/marker scoping:
+- `northstar-bridge-v<version>.tar.gz` — flat portable archive (`scripts/northstar.mts`, `lib/core/*.mts`, `lib/runtime/*.mts`, `extension.json`, `package.json`, `LICENSE`, zero `node_modules`).
+- `extension.json` — `schema_version: 1`, `protocol_version: 1`, runtime command/version check (`node >= 22.18.0`), default room/marker filters (`roadmap-*`, `NORTHSTAR-EVENT`, `NORTHSTAR-SWARM`, `DECISION`), and SHA-256 digests (`artifact.sha256`, `artifact.entrypoint_sha256`, `artifact.files_sha256`).
+- `checksums.txt` — standard `sha256sum` manifest verified fail-closed on install.
+
+Install directly into `agent-bus` (`v2.4.0+`) so the verified package persists in NATS JetStream KV (`ABEXT_REGISTRY_<ns>`) + Object Store (`ABEXT_BLOBS_<ns>`) and auto-loads on every `agent-bus` server start:
+
+```bash
+agent-bus extension install ryanhelms/northstar@v0.2.0 --enable
+agent-bus extension health --json
+```
+
+### Manual Local Config (Pre-v2.4.0 Fallback)
+
+For manual local registration in `~/.config/agent-bus/config.json`, use `agent-bus`'s **name-keyed `extensions` map** with a pinned `sha256` digest of `scripts/northstar.mts`:
 
 ```json
 {
-  "extensions": [
-    {
-      "name": "northstar-bridge",
+  "extensions": {
+    "northstar-bridge": {
       "type": "subprocess",
       "mode": "bridge",
       "command": "node",
-      "args": ["/path/to/northstar/scripts/northstar.mts", "extension"],
+      "args": ["/path/to/northstar/scripts/northstar.mts", "extension", "--spool", "~/.config/northstar/bridge-spool.json"],
+      "sha256": "<sha256-of-scripts-northstar-mts>",
       "rooms": ["roadmap-*"],
       "markers": ["NORTHSTAR-EVENT", "NORTHSTAR-SWARM", "DECISION"],
-      "env_vars": ["GH_TOKEN"]
+      "env_vars": ["GH_TOKEN", "NORTHSTAR_EXTENSION_SPOOL"]
     }
-  ]
+  }
 }
 ```
+
+> [!NOTE]
+> Passing `--spool <path>` (or `NORTHSTAR_EXTENSION_SPOOL`) enables crash-safe disk-backed inbound spooling: polled items remain in-flight on disk until `ackInbound` clears them, and `nackInbound` or restarts requeue unacknowledged deliveries cleanly.
 
 **What `agent-bus` `ExtensionHost` gives Northstar automatically:**
 - Durable per-extension NATS JetStream sequence checkpoints (`ABUS_<ns>`).
