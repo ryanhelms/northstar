@@ -193,6 +193,36 @@ describe('Northstar Cloudflare Webhook Router Worker', () => {
     expect(statusJson.status.agentBusEventCount).toBe(1);
   });
 
+  it('supports /webhooks/agent-messaging with X-Agent-Messaging-* headers and injected SPI verifier', async () => {
+    const env = createMockEnv();
+    const msgBody = JSON.stringify({ repo: 'ryanhelms/northstar', room: 'roadmap-northstar', kind: 'message.received' });
+    const res = await handleWorkerFetch(
+      new Request('https://webhook.northstar.helms.ai/webhooks/agent-messaging', {
+        method: 'POST',
+        headers: {
+          'x-agent-messaging-event': 'message.received',
+          'x-agent-messaging-delivery': 'msg-spi-1',
+          'x-agent-messaging-timestamp': '1765400000',
+          'x-agent-messaging-signature-256': 'sha256=spi-trusted',
+        },
+        body: msgBody,
+      }),
+      env,
+      {
+        messagingVerifier: {
+          name: 'mock-spi-verifier',
+          async verify(input) {
+            return {
+              valid: input.signatureHeader === 'sha256=spi-trusted',
+              provider: 'mock-spi-verifier',
+            };
+          },
+        },
+      },
+    );
+    expect(res.status).toBe(202);
+  });
+
   it('fans out via RecipientListDispatcher with per-target fault isolation', async () => {
     const calls: string[] = [];
     const mockFetch: typeof fetch = async (input) => {

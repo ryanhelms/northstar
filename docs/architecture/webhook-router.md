@@ -5,8 +5,8 @@ description: Browser-native and Cloudflare-Worker-native Enterprise Integration 
 status: stable
 tags: [architecture, webhooks, eip, cloudflare-workers, automation]
 generated:
-  by: northstar/0.3.0
-  at: "2026-12-11T04:20:00Z"
+  by: northstar/0.4.0
+  at: "2026-12-11T13:30:00Z"
 stale_after: "2027-06-09T00:00:00Z"
 ---
 
@@ -19,7 +19,7 @@ stale_after: "2027-06-09T00:00:00Z"
 - **Endpoints:**
   - `GET /health` — Readiness & allowlist count (never leaks secrets).
   - `POST /webhooks/github` — Bounded `256 KiB` body read, fail-closed `GITHUB_WEBHOOK_SECRET` check (`503`), Web Crypto HMAC-SHA256 verification (`401`), explicit `ALLOWED_REPOS` allowlist (`403`), per-repo `RepoRouterDO` RPC (`env.REPO_ROUTER.getByName(repo)`).
-  - `POST /webhooks/agent-bus` — Verifies `X-Agent-Bus-Signature-256` + `X-Agent-Bus-Timestamp` replay-skew window and records verified bus events in `RepoRouterDO`.
+  - `POST /webhooks/agent-messaging` / `POST /webhooks/agent-bus` — Verifies `X-Agent-Messaging-Signature-256` (or `X-Agent-Bus-Signature-256`) + replay-skew window via `MessagingWebhookVerifierStrategy` (backed by `agent-messaging@1` `webhook-verify` in Node 24 or Web Crypto in Workers) and records verified bus events in `RepoRouterDO`.
   - `GET /status/:owner/:repo` — Constant-time bearer-token-protected per-repo delivery, burst queue, and DLQ counters.
 - **SQLite Durable Object (`RepoRouterDO`):** Persists `deliveries` (cross-isolate `IdempotencyLedger` written **before** `202` ack), `burst_queue` (flushed via Durable Object `alarm()`), `dead_letters`, and `agent_bus_events`.
 - **Recipient List Outbound Adapters (`worker/src/dispatchers.ts`):** Fault-isolated fan-out to `AgentBusIngressAdapter` (signed `X-Agent-Bus-Signature-256`) and `GitHubRepositoryDispatchAdapter` (`northstar-webhook-event`), with `PAUSE_DISPATCH` Control Bus kill-switch.

@@ -5,7 +5,7 @@ import test from 'node:test';
 
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
 
-test('plugin manifests and site metadata keep matching name and semver version', () => {
+test('plugin manifests, capabilities.json, and site metadata keep matching name and semver version', () => {
   const files = [
     '.claude-plugin/plugin.json',
     '.codex-plugin/plugin.json',
@@ -15,8 +15,10 @@ test('plugin manifests and site metadata keep matching name and semver version',
     'site/plugin.site.json',
   ];
   const parsed = files.map((f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')) as { version: string; name: string });
-  assert.equal(new Set(parsed.map((p) => p.version)).size, 1);
+  const caps = JSON.parse(fs.readFileSync(path.join(ROOT, 'capabilities.json'), 'utf8')) as { version: string; plugin: string };
+  assert.equal(new Set([...parsed.map((p) => p.version), caps.version]).size, 1);
   assert.equal(parsed[0]?.name, 'northstar');
+  assert.equal(caps.plugin, 'northstar');
 });
 
 test('package.json maintains zero runtime or dev dependencies', () => {
@@ -25,9 +27,10 @@ test('package.json maintains zero runtime or dev dependencies', () => {
   assert.equal(pkg.devDependencies, undefined);
 });
 
-test('vendor.json lists only valid runtime paths and excludes test/, site/, and bin/', () => {
+test('vendor.json lists only valid runtime paths including capabilities.json and excludes test/, site/, and bin/', () => {
   const vendor = JSON.parse(fs.readFileSync(path.join(ROOT, 'vendor.json'), 'utf8')) as { enabled: boolean; output: string[] };
   assert.equal(vendor.enabled, true);
+  assert.ok(vendor.output.includes('capabilities.json'), 'vendor.json must include capabilities.json');
   assert.ok(!vendor.output.includes('test'));
   assert.ok(!vendor.output.includes('site'));
   assert.ok(!vendor.output.includes('bin'));

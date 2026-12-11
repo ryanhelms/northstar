@@ -5,8 +5,8 @@ description: Four-round Scatter-Gather and Cross-Critique protocol coordinating 
 status: stable
 tags: [architecture, swarm, claude, codex, antigravity, agent-bus]
 generated:
-  by: northstar/0.1.0
-  at: "2026-12-11T01:45:00Z"
+  by: northstar/0.4.0
+  at: "2026-12-11T13:30:00Z"
 stale_after: "2027-06-09T00:00:00Z"
 ---
 
@@ -22,10 +22,8 @@ Northstar eliminates single-model blind spots by combining three distinct harnes
 
 ## Hybrid Transport (`PEER_MODE: hybrid`)
 
-1. **Live `agent-bus` Mode:** When active Claude Code or Codex sessions are connected to `agent-bus` for the repository, Antigravity invites them into a dedicated `roadmap-<repo>` room (strictly transport-only).
-2. **Headless CLI Fallback:** When running solo or via scheduled Antigravity `/automation`, bridge workers execute real read-only CLI sessions with session resumption for Round 2 Cross-Critique:
-   - Claude: `claude -p --session-id <UUID> --allowedTools "Read,Grep,Glob,Bash(git log *),Bash(git status *)" --output-format json` → Round 2 via `--resume <UUID>`.
-   - Codex: `codex exec -s read-only -o <file>` → Round 2 via `codex exec resume --last -o <file>`.
+1. **Live `agent-messaging@1` Mode:** When active Claude Code or Codex sessions are connected via `agent-messaging@1` SPI (`peers`, `rooms`, `send`), Antigravity coordinates with them in a dedicated `roadmap-<repo>` room without hardcoding any bus daemon.
+2. **SPI Invocation & Headless CLI Fallback:** When running solo or via scheduled Antigravity `/automation`, `northstar-swarm` resolves harnesses via `harness-discovery@1` and invokes read-only peer turns via `agent-invocation@0.1` (`invoke-turn` / `fanout` / `list-sessions`), falling back to read-only CLI sessions (`claude -p --session-id <UUID>` / `codex exec -s read-only`) only when zero SPI invocation providers are registered.
 
 ## Four Rounds
 

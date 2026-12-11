@@ -5,8 +5,8 @@ description: How Northstar attaches to agent-bus via the native SubprocessExtens
 status: stable
 tags: [architecture, agent-bus, extensions, webhooks, nats]
 generated:
-  by: northstar/0.1.0
-  at: "2026-12-11T01:48:00Z"
+  by: northstar/0.4.0
+  at: "2026-12-11T13:30:00Z"
 stale_after: "2027-06-09T00:00:00Z"
 ---
 
@@ -59,9 +59,9 @@ For manual local registration in `~/.config/agent-bus/config.json`, use `agent-b
 - Loop prevention via `via: ["northstar-bridge"]` headers and mandatory secret scrubbing.
 - Automatic Dead-Letter Queue capture and replay (`agent-bus extension dlq replay northstar-bridge`).
 
-## 2. Outbound `WebhookExtension` Verification (Cloudflare Worker Interop)
+## 2. Outbound `WebhookExtension` & `agent-messaging@1` Verification
 
-When deploying Northstar's webhook router on Cloudflare Workers, `verifyAgentBusWebhookSignature` in `lib/core/webhook-router.mts` verifies `agent-bus`'s outbound `WebhookExtension` deliveries (`X-Agent-Bus-Signature-256` + `X-Agent-Bus-Timestamp` replay-skew window) alongside GitHub's `X-Hub-Signature-256`, using Web Standard `crypto.subtle` with zero Node.js dependencies.
+When deploying Northstar's webhook router on Cloudflare Workers, `verifyMessagingWebhookSignature` (and backward-compatible `verifyAgentBusWebhookSignature`) in `lib/core/webhook-router.mts` verifies inbound deliveries (`X-Agent-Messaging-Signature-256` / `X-Agent-Bus-Signature-256` + timestamp replay-skew window) alongside GitHub's `X-Hub-Signature-256`, using Web Standard `crypto.subtle` with zero Node.js dependencies. In Node 24 runtime environments, `SpiMessagingWebhookVerifier` delegates to the active `agent-messaging@1` SPI provider (`webhook-verify`) first, and `dispatchWebhookDecisionViaSpi` routes outbound room dispatches through `agent-messaging@1` (`rooms` + `send`).
 
 ## Related Concepts
 

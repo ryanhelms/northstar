@@ -1,9 +1,9 @@
 // Pure Web-Standard Worker fetch handler separated from cloudflare:workers runtime
 // imports so it is 100% unit-testable under standard Vitest as well as Workers.
 
-import { CORE_VERSION } from '../../lib/core/types.mts';
+import { CORE_VERSION, type MessagingWebhookVerifierStrategy } from '../../lib/core/types.mts';
 import {
-  verifyAgentBusWebhookSignature,
+  WebCryptoMessagingWebhookVerifier,
   verifyGitHubSignature256,
 } from '../../lib/core/webhook-router.mts';
 import type { DurableProcessResult, DurableRepoStatus, WorkerRuntimeEnv } from './repo-router-do.ts';
@@ -79,9 +79,14 @@ async function timingSafeTokenEqual(provided: string, expected: string): Promise
   return diff === 0;
 }
 
-export async function handleWorkerFetch(request: Request, env: HandlerEnv): Promise<Response> {
+export async function handleWorkerFetch(
+  request: Request,
+  env: HandlerEnv,
+  options: { readonly messagingVerifier?: MessagingWebhookVerifierStrategy | undefined } = {},
+): Promise<Response> {
   const url = new URL(request.url);
   const allowedRepos = parseAllowedRepos(env.ALLOWED_REPOS);
+  const messagingVerifier = options.messagingVerifier ?? new WebCryptoMessagingWebhookVerifier();
 
   if (request.method === 'GET' && url.pathname === '/health') {
     return Response.json({
@@ -90,7 +95,7 @@ export async function handleWorkerFetch(request: Request, env: HandlerEnv): Prom
       version: CORE_VERSION,
       allowedRepoCount: allowedRepos.size,
       paused: String(env.PAUSE_DISPATCH ?? 'false').toLowerCase() === 'true',
-      routes: ['/health', '/webhooks/github', '/webhooks/agent-bus', '/status/:owner/:repo'],
+      routes: ['/health', '/webhooks/github', '/webhooks/agent-messaging', '/webhooks/agent-bus', '/status/:owner/:repo'],
     });
   }
 
@@ -188,7 +193,7 @@ export async function handleWorkerFetch(request: Request, env: HandlerEnv): Prom
     );
   }
 
-  if (request.method === 'POST' && url.pathname === '/webhooks/agent-bus') {
+  if (request.method === 'POST' && (url.pathname === '/webhooks/agent-bus' || url.pathname === '/webhooks/agent-messaging')) {
     if (!env.AGENT_BUS_WEBHOOK_SECRET) {
       return Response.json({ ok: false, error: 'AGENT_BUS_WEBHOOK_SECRET not configured' }, { status: 503 });
     }
@@ -196,11 +201,16 @@ export async function handleWorkerFetch(request: Request, env: HandlerEnv): Prom
     if (!bodyRes.ok) {
       return Response.json({ ok: false, error: bodyRes.error }, { status: bodyRes.status });
     }
-    const ts = request.headers.get('x-agent-bus-timestamp');
-    const sig = request.headers.get('x-agent-bus-signature-256');
-    const valid = await verifyAgentBusWebhookSignature(bodyRes.text, ts, sig, env.AGENT_BUS_WEBHOOK_SECRET);
-    if (!valid) {
-      return Response.json({ ok: false, error: 'Invalid X-Agent-Bus-Signature-256 or expired timestamp' }, { status: 401 });
+    const ts = request.headers.get('x-agent-messaging-timestamp') ?? request.headers.get('x-agent-bus-timestamp');
+    const sig = request.headers.get('x-agent-messaging-signature-256') ?? request.headers.get('x-agent-bus-signature-256');
+    const verifyRes = await messagingVerifier.verify({
+      rawBody: bodyRes.text,
+      timestampHeader: ts,
+      signatureHeader: sig,
+      secret: env.AGENT_BUS_WEBHOOK_SECRET,
+    });
+    if (!verifyRes.valid) {
+      return Response.json({ ok: false, error: verifyRes.reason ?? 'Invalid messaging webhook signature or expired timestamp' }, { status: 401 });
     }
 
     let payload: Record<string, unknown>;
@@ -215,8 +225,14 @@ export async function handleWorkerFetch(request: Request, env: HandlerEnv): Prom
       return Response.json({ ok: false, error: 'Repository not allowed' }, { status: 403 });
     }
 
-    const event = request.headers.get('x-agent-bus-event') ?? 'agent-bus.event';
-    const deliveryId = request.headers.get('x-agent-bus-delivery') ?? crypto.randomUUID();
+    const event =
+      request.headers.get('x-agent-messaging-event') ??
+      request.headers.get('x-agent-bus-event') ??
+      'agent-messaging.event';
+    const deliveryId =
+      request.headers.get('x-agent-messaging-delivery') ??
+      request.headers.get('x-agent-bus-delivery') ??
+      crypto.randomUUID();
     const stub = env.REPO_ROUTER.getByName(repoRaw);
     const recorded = await stub.recordAgentBusEvent({
       deliveryId,

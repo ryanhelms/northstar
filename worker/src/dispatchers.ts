@@ -2,7 +2,7 @@
 // Cloudflare Webhook Router Worker. Zero Node.js imports.
 
 import {
-  signAgentBusWebhookSignature,
+  signMessagingWebhookSignature,
   type WebhookDispatchAction,
   type WebhookRoutingDecision,
 } from '../../lib/core/webhook-router.mts';
@@ -83,8 +83,8 @@ export class GitHubRepositoryDispatchAdapter implements OutboundDispatcherStrate
   }
 }
 
-/** EIP Channel Adapter: forwards signed Northstar envelopes to an agent-bus HTTP ingress endpoint. */
-export class AgentBusIngressAdapter implements OutboundDispatcherStrategy {
+/** EIP Channel Adapter: forwards signed Northstar envelopes to an `agent-messaging@1` HTTP ingress endpoint. */
+export class AgentMessagingIngressAdapter implements OutboundDispatcherStrategy {
   readonly name = 'agent-bus-ingress';
   readonly #ingressUrl: string | undefined;
   readonly #secret: string | undefined;
@@ -114,11 +114,15 @@ export class AgentBusIngressAdapter implements OutboundDispatcherStrategy {
       dispatches: payload.dispatches,
     });
     const ts = String(Math.floor(Date.now() / 1000));
-    const sig = await signAgentBusWebhookSignature(body, ts, this.#secret);
+    const sig = await signMessagingWebhookSignature(body, ts, this.#secret);
     const response = await fetchImpl(this.#ingressUrl, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
+        'x-agent-messaging-event': 'northstar.webhook',
+        'x-agent-messaging-delivery': payload.deliveryId,
+        'x-agent-messaging-timestamp': ts,
+        'x-agent-messaging-signature-256': sig,
         'x-agent-bus-event': 'northstar.webhook',
         'x-agent-bus-delivery': payload.deliveryId,
         'x-agent-bus-timestamp': ts,
@@ -130,10 +134,12 @@ export class AgentBusIngressAdapter implements OutboundDispatcherStrategy {
       channel: this.name,
       ok: response.ok,
       status: response.status,
-      detail: response.ok ? 'forwarded' : await response.text().catch(() => 'agent-bus ingress error'),
+      detail: response.ok ? 'forwarded' : await response.text().catch(() => 'agent-messaging ingress error'),
     };
   }
 }
+
+export { AgentMessagingIngressAdapter as AgentBusIngressAdapter };
 
 /** EIP Recipient List dispatcher executing all matching outbound adapters with fault isolation. */
 export class RecipientListDispatcher {

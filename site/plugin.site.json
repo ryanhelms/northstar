@@ -1,7 +1,7 @@
 {
   "name": "northstar",
   "displayName": "Northstar",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "headline": "Autonomous tri-agent roadmaps, trajectories & webhook routing",
   "summary": "Continuously evolve every repository's roadmap using Antigravity, Claude Code, and Codex — backed by standard GitHub Wikis, Mermaid dependency DAGs, Issues, Discussions, Milestones, Projects v2, and an event-driven EIP webhook router.",
   "marketplace": "ryanhelms/marketplace",
@@ -53,7 +53,12 @@
     {
       "kind": "skill",
       "name": "northstar-webhooks",
-      "summary": "Deploy the Cloudflare-Worker-native EIP Webhook Router and native agent-bus SubprocessExtension bridge."
+      "summary": "Deploy the Cloudflare-Worker-native EIP Webhook Router and agent-messaging@1 SPI / SubprocessExtension bridge."
+    },
+    {
+      "kind": "spi",
+      "name": "context-provider@1 (northstar)",
+      "summary": "Harness SPI v0.2 provider contributing token-budgeted, DLP-verified Trajectory and Roadmap context, while consuming agent-messaging@1, harness-discovery@1, agent-invocation@0.1, and dlp-sanitizer@0.1."
     },
     {
       "kind": "skill",
@@ -85,6 +90,11 @@
     }
   ],
   "releases": [
+    {
+      "version": "0.4.0",
+      "date": "2026-12-11",
+      "summary": "Migrated messaging, harness discovery, peer invocation, webhook verification, and DLP sanitization onto Harness SPI (agent-messaging@1, harness-discovery@1, agent-invocation@0.1, dlp-sanitizer@0.1) with zero-provider fallbacks, and registered Northstar as a context-provider@1 SPI provider."
+    },
     {
       "version": "0.3.0",
       "date": "2026-12-11",
