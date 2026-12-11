@@ -1,21 +1,21 @@
 # Living Roadmap — `ryanhelms/northstar`
 
 > Generated deterministically by **Northstar v0.3.0** from [Trajectory](Trajectory) and [Roadmap-Registry](Roadmap-Registry).
-> **Last run:** `2026-12-11T04:23:49.730Z` · **Analyzed SHA:** `63e0e8a` · **Autonomy:** `full-auto` · **Peers:** `hybrid (Antigravity + Claude + Codex)`
+> **Last run:** `2026-12-11T04:25:08.672Z` · **Analyzed SHA:** `ce518a0` · **Autonomy:** `full-auto` · **Peers:** `hybrid (Antigravity + Claude + Codex)`
 
 ## North Star Scorecard
 
 | North Star | Objective | Progress | Shipped / Total | Active | Blocked | Health |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| **NS-1** | Universal Cross-Repo Wiki & GitHub Compass | **13%** | 1/8 | 1 | 1 | `On Track` |
+| **NS-1** | Universal Cross-Repo Wiki & GitHub Compass | **25%** | 2/8 | 0 | 1 | `Blocked` |
 | **NS-2** | High-Signal Tri-Agent Swarm Evolution | **20%** | 1/5 | 1 | 0 | `On Track` |
 | **NS-3** | Event-Driven Reactive Autonomy | **60%** | 3/5 | 0 | 1 | `Blocked` |
 
 ## Summary & Delta Since Last Run
 
-- **Totals:** 12 steps — 3 shipped, 1 in-progress, 1 ready, 1 blocked, 4 proposed, 3 incubator/deferred, 1 human-pinned.
-- **Critical Path:** `rm-002` → `rm-006` → `rm-008`
-- **Ready / Unblocked Now:** `rm-007`
+- **Totals:** 12 steps — 4 shipped, 0 in-progress, 1 ready, 1 blocked, 4 proposed, 3 incubator/deferred, 1 human-pinned.
+- **Critical Path:** `rm-006` → `rm-008`
+- **Ready / Unblocked Now:** `rm-005`, `rm-006`, `rm-007`, `rm-010`, `rm-012`
 
 ### Decisions Needed From Human (Tri-Agent Splits)
 
@@ -38,7 +38,7 @@ flowchart LR
 
     subgraph H_NOW["Horizon: Now"]
         rm_001["rm-001: v0.1.0 Browser-Native Strict TS Core, MCP/CLI… (shipped)"]:::shipped
-        rm_002["rm-002: Resumable Wiki Init & Live Dogfooding on ryan… (in-progress)"]:::inProgress
+        rm_002["rm-002: Resumable Wiki Init & Live Dogfooding on ryan… (shipped)"]:::shipped
         rm_003(["rm-003: Deploy Production Cloudflare Webhook Router W… (shipped)"]):::shipped
         rm_004["rm-004: Register SHA-256-Pinned northstar-bridge in L… (shipped)"]:::shipped
         rm_005["rm-005: Weekly Antigravity Scheduled Swarms & Anti-Gr… (ready)"]:::ready
@@ -57,7 +57,7 @@ flowchart LR
     end
 
     subgraph NORTH_STARS["North Star Objectives"]
-        NS_1(["NS-1: Universal Cross-Repo Wiki & GitHub Comp… (13%)"]):::northStar
+        NS_1(["NS-1: Universal Cross-Repo Wiki & GitHub Comp… (25%)"]):::northStar
         NS_2(["NS-2: High-Signal Tri-Agent Swarm Evolution (20%)"]):::northStar
         NS_3(["NS-3: Event-Driven Reactive Autonomy (60%)"]):::northStar
     end
@@ -74,7 +74,7 @@ flowchart LR
     rm_001 --> rm_004
     rm_004 -.-> rm_005
     rm_002 --> rm_005
-    rm_002 ==> rm_006
+    rm_002 --> rm_006
     rm_006 -.-> rm_008
     rm_003 --> rm_007
     rm_004 --> rm_007
@@ -113,7 +113,6 @@ quadrantChart
     quadrant-2 Quick Wins
     quadrant-3 Fill-Ins / Maybe Later
     quadrant-4 Reconsider / Break Down
-    "rm-002 Resumable Wiki Init…": [0.3, 0.63]
     "rm-005 Weekly Antigravity S…": [0.3, 0.63]
     "rm-006 Harden GitHub Projec…": [0.7, 0.63]
     "rm-007 Verified-Transition…": [0.5, 0.38]
@@ -131,7 +130,7 @@ quadrantChart
 | ID | Step | Tier | Status | Effort / Impact | Risk | Depends On | GitHub | Pin |
 | :--- | :--- | :--- | :--- | :---: | :---: | :--- | :--- | :---: |
 | `rm-001` | **v0.1.0 Browser-Native Strict TS Core, MCP/CLI & Atomic Design Site** | `! critical` | `✓ shipped` | `L` / `Transformative` | `Low` | — | [#6](https://github.com/ryanhelms/northstar/issues/6) · Milestone: `v0.1: Foundation` | 📌 |
-| `rm-002` | **Resumable Wiki Init & Live Dogfooding on ryanhelms/northstar** | `! critical` | `▶ in-progress` | `S` / `High` | `Low` | `rm-001` | [#7](https://github.com/ryanhelms/northstar/issues/7) · Milestone: `v0.2: Live Autonomy` | — |
+| `rm-002` | **Resumable Wiki Init & Live Dogfooding on ryanhelms/northstar** | `! critical` | `✓ shipped` | `S` / `High` | `Low` | `rm-001` | [#7](https://github.com/ryanhelms/northstar/issues/7) · [PR #20](https://github.com/ryanhelms/northstar/pull/20) · Milestone: `v0.2: Live Autonomy` | — |
 | `rm-003` | **Deploy Production Cloudflare Webhook Router Worker with Durable Objects** | `★ north-star` | `✓ shipped` | `L` / `Transformative` | `High` | `rm-001` | [#8](https://github.com/ryanhelms/northstar/issues/8) · [PR #18](https://github.com/ryanhelms/northstar/pull/18) · Milestone: `v0.2: Live Autonomy` | — |
 | `rm-004` | **Register SHA-256-Pinned northstar-bridge in Local agent-bus ExtensionHost** | `! critical` | `✓ shipped` | `M` / `High` | `Medium` | `rm-001` | [#9](https://github.com/ryanhelms/northstar/issues/9) · Milestone: `v0.2: Live Autonomy` | — |
 | `rm-005` | **Weekly Antigravity Scheduled Swarms & Anti-Groupthink Calibration** | `▲ very-important` | `◎ ready` | `S` / `High` | `Low` | `rm-002` | [#10](https://github.com/ryanhelms/northstar/issues/10) · Milestone: `v0.2: Live Autonomy` | — |
@@ -158,7 +157,7 @@ Zero-dependency browser-native lib/core/*.mts (DAG, GoF/EIP orchestration, webho
 </details>
 
 <details>
-<summary><strong><code>rm-002</code> — Resumable Wiki Init & Live Dogfooding on ryanhelms/northstar</strong> (critical · in-progress · consensus: <code>unanimous</code>)</summary>
+<summary><strong><code>rm-002</code> — Resumable Wiki Init & Live Dogfooding on ryanhelms/northstar</strong> (critical · shipped · consensus: <code>unanimous</code>)</summary>
 
 Distinguish disabled wiki, missing first page, and auth/clone errors in CLI/MCP, preserve human-owned Trajectory byte-for-byte, and verify a zero-diff second sync on ryanhelms/northstar.
 
@@ -167,9 +166,10 @@ Distinguish disabled wiki, missing first page, and auth/clone errors in CLI/MCP,
 - **Tags:** `dogfood`, `wiki`, `onboarding`, `idempotency`
 - **Synergizes With:** `rm-005`, `rm-006`
 - **Exit Criteria:**
-  - [ ] CLI and MCP distinguish published, previewed, staged, and failed wiki outcomes cleanly
-  - [ ] All 6 canonical wiki pages live on ryanhelms/northstar with Trajectory.md preserved
-  - [ ] A second consecutive northstar_sync on an unchanged registry produces zero wiki or GitHub mutations
+  - [x] CLI and MCP distinguish published, previewed, staged, and failed wiki outcomes cleanly
+  - [x] All 6 canonical wiki pages live on ryanhelms/northstar with Trajectory.md preserved
+  - [x] A second consecutive northstar_sync on an unchanged registry produces zero wiki or GitHub mutations
+- **Shipped Evidence:** ryanhelms/northstar#20; https://github.com/ryanhelms/northstar/releases/tag/v0.3.0; https://github.com/ryanhelms/northstar/wiki/Roadmap
 - **Tri-Agent Consensus:**
   - **Claude (Strategist):** Separating disabled, uninitialized, and auth errors with a zero-diff second sync is the exact right gate.
   - **Codex (Auditor):** Require actionable recovery and byte-for-byte preservation of Trajectory and human pins.
@@ -403,14 +403,10 @@ Extend RegistryHistoryCaretaker into a branching Memento Scenario Tree so Claude
 
 ### Blocked Steps
 
-- `rm-005` **Weekly Antigravity Scheduled Swarms & Anti-Groupthink Calibration** — waiting on `rm-002`
-- `rm-006` **Harden GitHub Projects v2 Custom-Field Sync & Same-Run Attachment** — waiting on `rm-002`
 - `rm-007` **Verified-Transition Unblocked-Issue Notifications (20-Event Gate)** — external / human decision
-- `rm-008` **Onboard Sibling Plugins (agent-bus, rulebook, plugin-forge) to Northstar** — waiting on `rm-002`, `rm-006`
+- `rm-008` **Onboard Sibling Plugins (agent-bus, rulebook, plugin-forge) to Northstar** — waiting on `rm-006`
 - `rm-009` **Cross-Repo Portfolio Meta-Roadmap & Trigger Mesh** — waiting on `rm-008`
-- `rm-010` **Shift-Left PR Trajectory Compass Comment Action** — waiting on `rm-002`
 - `rm-011` **Counterfactual Trajectory Branching & Memento Scenario Wargaming** — waiting on `rm-005`
-- `rm-012` **Optional PR-Reviewable Mirror of Trajectory.md for High-Governance Repos** — waiting on `rm-002`
 
 ### High-Risk Steps
 

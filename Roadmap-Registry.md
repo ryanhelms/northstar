@@ -7,8 +7,8 @@
 ```yaml
 schema_version: 1
 repo: ryanhelms/northstar
-last_run_at: "2026-12-11T04:23:49.730Z"
-last_analyzed_sha: 63e0e8a
+last_run_at: "2026-12-11T04:25:08.672Z"
+last_analyzed_sha: ce518a0
 autonomy_mode: full-auto
 north_stars:
   - id: NS-1
@@ -66,7 +66,7 @@ steps:
     rationale: "NS-1 cannot be credible for sibling repos until Northstar's own repo passes a resumable, idempotent zero-diff second sync."
     north_stars: [NS-1]
     tier: critical
-    status: in-progress
+    status: shipped
     horizon: now
     effort: S
     impact: High
@@ -83,10 +83,13 @@ steps:
       - A second consecutive northstar_sync on an unchanged registry produces zero wiki or GitHub mutations
     revisit_trigger: null
     human_pin: false
-    shipped_evidence: []
+    shipped_evidence:
+      - "ryanhelms/northstar#20"
+      - "https://github.com/ryanhelms/northstar/releases/tag/v0.3.0"
+      - "https://github.com/ryanhelms/northstar/wiki/Roadmap"
     github:
       issue: 7
-      pr: null
+      pr: 20
       milestone: "v0.2: Live Autonomy"
       discussion: null
       project_item_id: null
