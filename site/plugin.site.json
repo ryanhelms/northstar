@@ -1,7 +1,7 @@
 {
   "name": "northstar",
   "displayName": "Northstar",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "headline": "Autonomous tri-agent roadmaps, trajectories & webhook routing",
   "summary": "Continuously evolve every repository's roadmap using Antigravity, Claude Code, and Codex — backed by standard GitHub Wikis, Mermaid dependency DAGs, Issues, Discussions, Milestones, Projects v2, and an event-driven EIP webhook router.",
   "marketplace": "ryanhelms/marketplace",
@@ -38,7 +38,7 @@
     {
       "kind": "skill",
       "name": "northstar-init",
-      "summary": "Bootstrap standardized 15-label taxonomy and canonical 6-page GitHub Wiki layout in any repo."
+      "summary": "Zero-click day-0 canonical branch bootstrap (refs/heads/northstar-roadmap), 15 standard labels, and automatic GitHub Wiki reconciliation."
     },
     {
       "kind": "skill",
@@ -62,8 +62,8 @@
     },
     {
       "kind": "mcp",
-      "name": "northstar (10 tools)",
-      "summary": "Zero-dependency strict TypeScript MCP stdio server: status, init, harvest, validate, render, merge, step_upsert, sync, swarm_statement, webhook_route."
+      "name": "northstar (11 tools)",
+      "summary": "Zero-dependency strict TypeScript MCP stdio server: status, init, reconcile, harvest, validate, render, merge, step_upsert, sync, swarm_statement, webhook_route."
     }
   ],
   "quickstart": [
@@ -85,6 +85,11 @@
     }
   ],
   "releases": [
+    {
+      "version": "0.3.0",
+      "date": "2026-12-11",
+      "summary": "Zero-click day-0 canonical storage on refs/heads/northstar-roadmap, zero-working-tree Git plumbing, automatic GitHub Wiki projection with human Trajectory.md import, northstar_reconcile MCP/CLI, and first-page gollum webhook reconciliation."
+    },
     {
       "version": "0.2.0",
       "date": "2026-12-11",

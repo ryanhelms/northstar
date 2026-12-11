@@ -5,8 +5,8 @@ description: Browser-native and Cloudflare-Worker-native Enterprise Integration 
 status: stable
 tags: [architecture, webhooks, eip, cloudflare-workers, automation]
 generated:
-  by: northstar/0.1.0
-  at: "2026-12-11T01:45:00Z"
+  by: northstar/0.3.0
+  at: "2026-12-11T04:20:00Z"
 stale_after: "2027-06-09T00:00:00Z"
 ---
 
@@ -30,7 +30,8 @@ stale_after: "2027-06-09T00:00:00Z"
 2. **Idempotent Receiver:** `IdempotencyLedger` deduplicates GitHub retries by `X-GitHub-Delivery`.
 3. **Anti-Loop Message Filter:** Drops bot actors (`type: "Bot"`, `*[bot]`) and comments containing `<!-- northstar:managed -->` to guarantee zero feedback loops.
 4. **Content-Based Router → Recipient List Dispatches:**
-   - `gollum` (`Trajectory.md` edited) → `agent-bus-room` + `tri-agent-swarm` + `antigravity-wakeup`.
+   - `gollum` (`Trajectory.md` edited) → `github-fast-path-sync` (`reconcile-wiki` to import human Trajectory edit into `refs/heads/northstar-roadmap`) + `agent-bus-room` + `tri-agent-swarm` + `antigravity-wakeup`.
+   - `gollum` (any other Wiki page, including first-page `Home` creation) → `github-fast-path-sync` (`reconcile-wiki` to project canonical roadmap pages into `/wiki/*`).
    - `issues` (`labeled`/`unlabeled` with `tier:*`/`horizon:*`/`status:*`) → `github-fast-path-sync` (sub-second `human_pin` + DAG re-render without LLM wait) + `agent-bus-room`.
    - `issues` (`closed`) → `codex-reality-auditor` (verify `exit_criteria`) + `github-fast-path-sync` (notify unblocked downstream steps).
    - `issue_comment` / `discussion_comment` (`@northstar ...`) → fast-path promote, targeted `codex-reality-auditor`, or full `tri-agent-swarm`.
