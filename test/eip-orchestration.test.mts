@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { RoadmapCoreFacade } from '../lib/core/facade.mts';
+import { extractRoadmapIdFromBody, labelsForStep } from '../lib/core/eip-orchestration.mts';
+import type { RoadmapRegistry } from '../lib/core/types.mts';
+
+test('RoadmapCoreFacade reconciles human pins, runs ProposalAggregator + DLQ, emits WireTap events, and routes SyncCommands', () => {
+  const facade = new RoadmapCoreFacade();
+  const base: RoadmapRegistry = {
+    schema_version: 1,
+    repo: 'ryanhelms/demo',
+    last_run_at: '2026-12-10T20:00:00Z',
+    last_analyzed_sha: 'aaa1111',
+    autonomy_mode: 'full-auto',
+    north_stars: [{ id: 'NS-1', title: 'Core Compass' }],
+    steps: [
+      {
+        id: 'rm-001',
+        title: 'Deferred caching layer',
+        summary: '',
+        rationale: '',
+        north_stars: ['NS-1'],
+        tier: 'maybe-later',
+        status: 'parked',
+        horizon: 'later',
+        effort: 'M',
+        impact: 'High',
+        confidence: 'Medium',
+        risk: 'Low',
+        risk_note: '',
+        tags: [],
+        depends_on: [],
+        synergizes_with: [],
+        superseded_by: null,
+        exit_criteria: ['Cache works'],
+        revisit_trigger: 'After v1',
+        human_pin: false,
+        shipped_evidence: [],
+        github: { issue: 5, pr: null, milestone: null, discussion: null, project_item_id: null },
+        consensus: { verdict: 'majority', claude: '', codex: '', antigravity: '' },
+        updated_at: '2026-12-10',
+      },
+      {
+        id: 'rm-002',
+        title: 'Moonshot simulator',
+        summary: '',
+        rationale: '',
+        north_stars: ['NS-1'],
+        tier: 'moonshot',
+        status: 'idea',
+        horizon: 'someday',
+        effort: 'XL',
+        impact: 'Transformative',
+        confidence: 'Low',
+        risk: 'High',
+        risk_note: '',
+        tags: [],
+        depends_on: [],
+        synergizes_with: [],
+        superseded_by: null,
+        exit_criteria: [],
+        revisit_trigger: 'After 10 runs',
+        human_pin: false,
+        shipped_evidence: [],
+        github: { issue: null, pr: null, milestone: null, discussion: 14, project_item_id: null },
+        consensus: { verdict: 'majority', claude: '', codex: '', antigravity: '' },
+        updated_at: '2026-12-10',
+      },
+    ],
+  };
+
+  // Two-way human steering reconciliation
+  const reconciled = facade.reconcile(
+    base,
+    [{ number: 5, state: 'OPEN', body: '<!-- roadmap-id: rm-001 -->', labels: ['roadmap:step', 'tier:very-important', 'horizon:now'], milestone: { title: 'v1.0' } }],
+    [{ number: 14, body: '<!-- roadmap-id: rm-002 -->', reactions: { ROCKET: 1 } }],
+  );
+  assert.equal(reconciled.registry.steps[0]?.tier, 'very-important');
+  assert.equal(reconciled.registry.steps[0]?.human_pin, true);
+  assert.equal(reconciled.registry.steps[1]?.tier, 'very-important');
+  assert.equal(reconciled.registry.steps[1]?.human_pin, true);
+  assert.equal(extractRoadmapIdFromBody('<!-- roadmap-id: rm-042 -->'), 'rm-042');
+  assert.ok(!labelsForStep(reconciled.registry.steps[0]!).includes('origin:swarm'));
+
+  // Aggregator honors human_pin, records majority Non-Goal rejections in DLQ, and surfaces splits
+  const merged = facade.merge(reconciled.registry, [
+    { action: 'update', id: 'rm-001', tier: 'maybe-later', horizon: 'someday' },
+    {
+      action: 'add',
+      id: 'NEW',
+      title: 'Out-of-scope ticket engine',
+      tier: 'nice-to-have',
+      status: 'idea',
+      horizon: 'later',
+      votes: { claude: 'REJECT_NON_GOAL', codex: 'REJECT_NON_GOAL', antigravity: 'DEFER_MAYBE_LATER' },
+    },
+    {
+      action: 'add',
+      id: 'NEW',
+      title: 'Debated org webhook worker',
+      tier: 'north-star',
+      status: 'proposed',
+      horizon: 'next',
+      exit_criteria: ['Worker deploys'],
+      votes: { claude: 'ENDORSE', codex: 'REJECT_NON_GOAL', antigravity: 'ESCALATE_TO_HUMAN' },
+    },
+  ]);
+
+  assert.equal(merged.validation.ok, true);
+  assert.equal(merged.registry.steps[0]?.tier, 'very-important'); // human_pin protected
+  assert.deepEqual(merged.delta.skippedPinned, ['rm-001']);
+  assert.equal(merged.deadLetters.length, 1);
+  assert.equal(merged.registry.steps[2]?.id, 'rm-003');
+  assert.equal(merged.registry.steps[2]?.consensus.verdict, 'split-needs-human');
+
+  // Content-Based SyncCommandRouter plans different permissions under full-auto vs wiki-auto
+  const fullAutoCmds = facade.planSyncCommands({
+    registry: merged.registry,
+    autonomyMode: 'full-auto',
+    discussionsEnabled: true,
+    projectNumber: '7',
+  });
+  const wikiAutoCmds = facade.planSyncCommands({
+    registry: merged.registry,
+    autonomyMode: 'wiki-auto',
+    discussionsEnabled: true,
+    projectNumber: '7',
+  });
+
+  assert.ok(fullAutoCmds.some((c) => c.kind === 'UpsertIssue' && c.stepId === 'rm-003' && !c.requiresApproval));
+  assert.ok(fullAutoCmds.some((c) => c.kind === 'CreateDiscussion' && c.stepId === 'rm-003'));
+  assert.ok(fullAutoCmds.some((c) => c.kind === 'SyncProjectItem' && c.stepId === 'rm-001'));
+  assert.ok(wikiAutoCmds.some((c) => c.kind === 'UpsertIssue' && c.stepId === 'rm-003' && c.requiresApproval));
+  assert.ok(!wikiAutoCmds.some((c) => c.kind === 'SyncProjectItem'));
+
+  // EIP AuditWireTap observed pipeline, human pins, merge, DLQ, and sync planning
+  assert.ok(facade.wireTap.records().some((r) => r.type === 'human-pin:detected'));
+  assert.ok(facade.wireTap.records().some((r) => r.type === 'dead-letter:recorded'));
+  assert.ok(facade.wireTap.records().some((r) => r.type === 'sync:planned'));
+});

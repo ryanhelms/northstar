@@ -1,0 +1,18 @@
+{
+  "$comment": "Vendored into ryanhelms/marketplace by CI; test/ and site/ are excluded from the marketplace copy.",
+  "enabled": true,
+  "test": "npm test",
+  "output": [
+    ".claude-plugin",
+    ".codex-plugin",
+    ".antigravity-plugin",
+    ".mcp.json",
+    "mcp_config.json",
+    "lib",
+    "scripts",
+    "skills",
+    "package.json",
+    "README.md",
+    "LICENSE"
+  ]
+}

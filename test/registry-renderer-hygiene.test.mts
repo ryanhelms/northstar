@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { scanPayloadMap, scanTextForLeaks } from '../lib/core/pipeline.mts';
+import { parseRegistryMarkdown, parseTrajectoryNorthStars, renderRegistryMarkdown } from '../lib/core/registry-codec.mts';
+import {
+  prependLogEntry,
+  renderDiscussionBody,
+  renderIdeasMarkdown,
+  renderIssueBody,
+  renderRoadmapMarkdown,
+  renderSidebar,
+  renderTrajectoryTemplate,
+} from '../lib/core/renderers.mts';
+
+test('Roadmap-Registry.md YAML codec and Trajectory North Star parser round-trip faithfully', () => {
+  const original = {
+    schema_version: 1,
+    repo: 'ryanhelms/northstar',
+    last_run_at: '2026-12-10T20:30:00Z',
+    last_analyzed_sha: 'f00ba77',
+    autonomy_mode: 'full-auto' as const,
+    north_stars: [{ id: 'NS-1', title: 'Living Roadmap: Zero Drift', outcome: 'Wiki, Issues, and Discussions in lockstep' }],
+    steps: [
+      {
+        id: 'rm-001',
+        title: 'Bootstrap Wiki & Labels: Phase 1',
+        summary: 'Ensures all 15 labels and canonical wiki pages exist.',
+        rationale: 'Unblocks every downstream swarm run.',
+        north_stars: ['NS-1'],
+        tier: 'critical' as const,
+        status: 'ready' as const,
+        horizon: 'now' as const,
+        effort: 'S' as const,
+        impact: 'High' as const,
+        confidence: 'High' as const,
+        risk: 'Low' as const,
+        risk_note: "GitHub's wiki requires 1-time UI init",
+        tags: ['dx', 'github-wiki'],
+        depends_on: [],
+        synergizes_with: [],
+        superseded_by: null,
+        exit_criteria: ['Labels created via gh --force', 'Trajectory.md never overwritten'],
+        revisit_trigger: null,
+        human_pin: true,
+        shipped_evidence: [],
+        github: { issue: 42, pr: null, milestone: 'H1: Foundation', discussion: 7, project_item_id: 'PVTI_abc' },
+        consensus: {
+          verdict: 'unanimous' as const,
+          claude: 'Essential first-run anchor for NS-1.',
+          codex: 'Verified clean; handle empty .wiki.git gracefully.',
+          antigravity: 'Pairs well with Projects v2 sync.',
+        },
+        updated_at: '2026-12-10',
+      },
+    ],
+  };
+
+  const md = renderRegistryMarkdown(original);
+  const parsed = parseRegistryMarkdown(md);
+  assert.equal(parsed.repo, original.repo);
+  assert.equal(parsed.steps[0]?.title, 'Bootstrap Wiki & Labels: Phase 1');
+  assert.equal(parsed.steps[0]?.github.issue, 42);
+  assert.equal(parsed.steps[0]?.human_pin, true);
+
+  const traj = renderTrajectoryTemplate({
+    repo: 'ryanhelms/northstar',
+    northStars: [{ id: 'NS-1', title: 'Universal Wiki Compass', outcome: 'Same layout in every repo' }],
+  });
+  const parsedNs = parseTrajectoryNorthStars(traj);
+  assert.equal(parsedNs[0]?.id, 'NS-1');
+  assert.equal(parsedNs[0]?.title, 'Universal Wiki Compass');
+});
+
+test('RENDERER_REGISTRY generates Roadmap DAG, Quadrant, Ideas, Issues, Discussions, Sidebar, Log, and Hygiene checks', () => {
+  const reg = {
+    schema_version: 1,
+    repo: 'ryanhelms/northstar',
+    last_run_at: '2026-12-10T20:00:00Z',
+    last_analyzed_sha: 'deadbee',
+    autonomy_mode: 'full-auto' as const,
+    north_stars: [{ id: 'NS-1', title: 'Self-Evolving Roadmap', outcome: 'Automated DAG & GitHub sync' }],
+    steps: [
+      {
+        id: 'rm-001',
+        title: 'Core Registry & DAG Engine',
+        north_stars: ['NS-1'],
+        tier: 'critical' as const,
+        status: 'shipped' as const,
+        horizon: 'now' as const,
+        effort: 'S' as const,
+        impact: 'High' as const,
+        depends_on: [],
+        exit_criteria: ['Zero-dep parser passes'],
+        shipped_evidence: ['commit deadbee'],
+        github: { issue: 10 },
+      },
+      {
+        id: 'rm-002',
+        title: 'Autonomous Discussions & Projects Sync',
+        north_stars: ['NS-1'],
+        tier: 'north-star' as const,
+        status: 'ready' as const,
+        horizon: 'now' as const,
+        effort: 'M' as const,
+        impact: 'Transformative' as const,
+        depends_on: ['rm-001'],
+        exit_criteria: ['Syncs Issues, Discussions, and Projects v2'],
+        github: { issue: 11, milestone: 'v0.2' },
+        consensus: { verdict: 'split-needs-human' as const, claude: 'Ship now', codex: 'Gate behind flag', antigravity: 'Support both' },
+      },
+    ],
+  };
+
+  const md = renderRoadmapMarkdown(reg, undefined, { delta: { shipped: ['rm-001'] }, driftNotes: ['100% aligned'] });
+  assert.match(md, /```mermaid\nflowchart LR/);
+  assert.match(md, /click rm_001 "https:\/\/github\.com\/ryanhelms\/northstar\/issues\/10"/);
+  assert.match(md, /```mermaid\nquadrantChart/);
+  assert.match(md, /Decisions Needed From Human/);
+
+  const ideas = renderIdeasMarkdown(reg, { trajectoryProposals: ['Add NS-2'] });
+  assert.match(ideas, /Add NS-2/);
+
+  const issueBody = renderIssueBody(reg.steps[1]!, { repo: 'ryanhelms/northstar', stepToIssue: { 'rm-001': 10 } });
+  assert.match(issueBody, /<!-- roadmap-id: rm-002 -->/);
+  assert.match(issueBody, /Blocked by #10/);
+
+  const discBody = renderDiscussionBody(reg.steps[1]!, { repo: 'ryanhelms/northstar', kind: 'debate' });
+  assert.match(discBody, /React 🚀/);
+
+  const sidebar = renderSidebar('### Custom Links\n- [Home](Home)\n');
+  assert.equal(renderSidebar(sidebar).split('<!-- northstar:begin -->').length - 1, 1);
+
+  const log1 = prependLogEntry('', { date: '2026-12-10', sha: 'aaa' });
+  const log2 = prependLogEntry(log1, { date: '2026-12-11', sha: 'bbb' });
+  assert.ok(log2.indexOf('2026-12-11') < log2.indexOf('2026-12-10'));
+
+  assert.equal(scanPayloadMap({ 'Roadmap.md': md }).ok, true);
+  assert.ok(scanTextForLeaks('ghp_1234567890abcdefghij123456', 't').some((f) => f.rule === 'github-token'));
+  assert.ok(scanTextForLeaks('/Users/alice/code/secret', 't').some((f) => f.rule === 'personal-macos-path'));
+});

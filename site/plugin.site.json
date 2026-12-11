@@ -1,0 +1,94 @@
+{
+  "name": "northstar",
+  "displayName": "Northstar",
+  "version": "0.1.0",
+  "headline": "Autonomous tri-agent roadmaps, trajectories & webhook routing",
+  "summary": "Continuously evolve every repository's roadmap using Antigravity, Claude Code, and Codex — backed by standard GitHub Wikis, Mermaid dependency DAGs, Issues, Discussions, Milestones, Projects v2, and an event-driven EIP webhook router.",
+  "marketplace": "ryanhelms/marketplace",
+  "marketplaceAlias": "ryanhelms",
+  "repository": "https://github.com/ryanhelms/northstar",
+  "license": "MIT",
+  "customDomain": "northstar.helms.ai",
+  "harnesses": [
+    {
+      "id": "claude",
+      "label": "Claude Code",
+      "command": "/plugin install northstar --marketplace ryanhelms/marketplace",
+      "note": "Restart Claude Code after install to activate the northstar MCP server and skills."
+    },
+    {
+      "id": "codex",
+      "label": "OpenAI Codex",
+      "command": "codex plugin marketplace add https://github.com/ryanhelms/marketplace",
+      "note": "Enable northstar@ryanhelms via /plugins."
+    },
+    {
+      "id": "antigravity",
+      "label": "Google Antigravity",
+      "command": "cp -R plugins/northstar ~/.gemini/config/plugins/northstar",
+      "note": "Ships native .antigravity-plugin/plugin.json, mcp_config.json, and /swarm workflows."
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "skill",
+      "name": "northstar",
+      "summary": "Core overview, 3-layer Trajectory/Roadmap/GitHub model, taxonomy, and MCP/CLI router."
+    },
+    {
+      "kind": "skill",
+      "name": "northstar-init",
+      "summary": "Bootstrap standardized 15-label taxonomy and canonical 6-page GitHub Wiki layout in any repo."
+    },
+    {
+      "kind": "skill",
+      "name": "northstar-swarm",
+      "summary": "Run 4-round tri-agent Scatter-Gather & Cross-Critique across Antigravity, Claude Code, and Codex."
+    },
+    {
+      "kind": "skill",
+      "name": "northstar-steer",
+      "summary": "Two-way human steering via human_pin, GitHub Issue labels, Discussion emoji reactions, and split debates."
+    },
+    {
+      "kind": "skill",
+      "name": "northstar-webhooks",
+      "summary": "Deploy the Cloudflare-Worker-native EIP Webhook Router and native agent-bus SubprocessExtension bridge."
+    },
+    {
+      "kind": "skill",
+      "name": "northstar-automation",
+      "summary": "Configure recurring Antigravity /automation schedules and cross-repo portfolio aggregation."
+    },
+    {
+      "kind": "mcp",
+      "name": "northstar (10 tools)",
+      "summary": "Zero-dependency strict TypeScript MCP stdio server: status, init, harvest, validate, render, merge, step_upsert, sync, swarm_statement, webhook_route."
+    }
+  ],
+  "quickstart": [
+    {
+      "title": "Bootstrap a repo's canonical GitHub Wiki & standardized labels",
+      "command": "node scripts/northstar.mts init"
+    },
+    {
+      "title": "Emit a ready-to-run Antigravity /swarm statement (full-auto hybrid mode)",
+      "command": "node scripts/northstar.mts swarm-statement"
+    },
+    {
+      "title": "Run as a native agent-bus SubprocessExtension worker (protocol v1)",
+      "command": "node scripts/northstar.mts extension"
+    },
+    {
+      "title": "Run strict typechecks, Node 24 tests, and Atomic Design site verification",
+      "command": "npm run typecheck && npm test && npm run site:test"
+    }
+  ],
+  "releases": [
+    {
+      "version": "0.1.0",
+      "date": "2026-12-11",
+      "summary": "Initial release of Northstar: browser-native strict TypeScript GoF/EIP core, tri-agent swarm protocol, full-auto GitHub Wiki/Issues/Discussions/Projects sync, Cloudflare-Worker-native EIP webhook router, native agent-bus SubprocessExtension bridge, and Atomic Design site."
+    }
+  ]
+}
