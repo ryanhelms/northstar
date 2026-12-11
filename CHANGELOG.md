@@ -2,6 +2,20 @@
 
 All notable changes to `northstar` will be documented in this file.
 
+## [0.3.0] - 2026-12-11
+
+### Added
+- **Zero-Click Day-0 Canonical Storage (`refs/heads/northstar-roadmap`) + Reconciled GitHub Wiki Projection** (unanimous tri-agent Claude + Codex + Antigravity design):
+  - Browser-native `lib/core/storage.mts` implementing 3-way ownership-classified reconciliation (`planReconcile`), optimistic concurrency (`checkBaseRevision`), Git trailer codecs (`Northstar-Source`, `Northstar-Imported-Wiki`), and dynamic `resolvePageUrl` Message Translator (links to `blob/northstar-roadmap/<Page>.md` on day 0 and switches idempotently to `/wiki/<Page>` once Wiki projection is confirmed current and conflict-free).
+  - Zero-working-tree Git plumbing adapter (`lib/runtime/git-ref-store.mts`) with isolated bare caches, create-only/CAS push leases (`--force-with-lease`), lost-push-response recovery, and byte-for-byte preservation of `Home.md` and unrelated Wiki pages.
+  - `RoadmapStorageService` (`lib/runtime/roadmap-storage.mts`) shared across all CLI and MCP entrypoints: zero-click orphan branch bootstrap (refusing empty repos and unrelated branches lacking `.northstar/store.json`), safe legacy Wiki adoption, automatic byte-for-byte import of consecutive human `/wiki/Trajectory` edits, explicit conflict/drift protection, and `--enable-wiki` / `--open-wiki` / `--wiki auto|off` / `--base-revision` flags.
+  - New `northstar reconcile` CLI command and `northstar_reconcile` MCP tool (`11` MCP tools total).
+  - Event-driven `wiki-page-reconcile` webhook rule on `gollum` events (including first-page `Home` creation) and interactive browser-assisted first-page workflow in `skills/northstar-init/SKILL.md`.
+
+### Fixed
+- Eliminated unsafe `rmSync` working-tree deletion on pull failure and global repo-name-colliding `/tmp/northstar-stage-*` writes during dry runs.
+- Unified MCP registry loading (`northstar_status`, `northstar_harvest`, `northstar_step_upsert`, `northstar_sync`) through `RoadmapStorageService` so pre-Wiki operations work cleanly on day 0.
+
 ## [0.2.0] - 2026-12-11
 
 ### Added

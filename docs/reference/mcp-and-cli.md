@@ -5,8 +5,8 @@ description: Complete reference for Northstar MCP server tools, subscribable res
 status: stable
 tags: [reference, mcp, cli, tools]
 generated:
-  by: northstar/0.1.0
-  at: "2026-12-11T01:45:00Z"
+  by: northstar/0.3.0
+  at: "2026-12-11T04:20:00Z"
 stale_after: "2027-06-09T00:00:00Z"
 ---
 
@@ -18,14 +18,15 @@ All tools run via the zero-dependency strict TypeScript MCP stdio server (`node 
 
 | Tool | CLI Equivalent | Purpose |
 | :--- | :--- | :--- |
-| `northstar_status` | `status` | Inspect repo, Wiki/Discussions readiness, installed CLIs (`gh`, `claude`, `codex`, `agent-bus`), and North Star scorecard |
-| `northstar_init` | `init` | Bootstrap all 15 standardized GitHub labels and canonical 6-page Wiki layout |
-| `northstar_harvest` | `harvest` | Collect full Reality Dossier (Wiki, git commits, PRs, Releases, Issues/human pins, Milestones, Discussions, Projects v2) |
+| `northstar_status` | `status [--wiki auto\|off]` | Read-only check of repo, `refs/heads/northstar-roadmap` canonical storage, Wiki projection status, Discussions, installed CLIs, and North Star scorecard |
+| `northstar_init` | `init [--enable-wiki] [--open-wiki] [--wiki auto\|off] [--trajectory <path>] [--dry-run] [--no-push]` | Zero-click day-0 bootstrap of `refs/heads/northstar-roadmap`, legacy Wiki import, 15 standard labels, and optional Wiki projection |
+| `northstar_reconcile` | `reconcile [--wiki auto\|off] [--dry-run] [--no-push]` | Idempotently reconcile `refs/heads/northstar-roadmap` ↔ GitHub Wiki (imports human `/wiki/Trajectory` edits and projects managed pages preserving `Home.md`) |
+| `northstar_harvest` | `harvest [--limit <n>] [--wiki auto\|off]` | Collect full Reality Dossier including `storageRevision`, auto-imported human `Trajectory.md`, commits, PRs, Releases, Issues/human pins, Milestones, Discussions, and Projects v2 |
 | `northstar_validate` | `validate --file <path>` | Execute Chain of Responsibility validation (schema, refs, acyclic DAG, critical path, secret hygiene) |
 | `northstar_render` | `render --file <path>` | Deterministically compile `Roadmap.md` (Mermaid DAG + Quadrant + Scorecard), `Roadmap-Ideas.md`, `Roadmap-Log.md`, and `_Sidebar.md` |
 | `northstar_merge` | *(MCP)* | EIP `ProposalAggregator` merging tri-agent Round 1/Round 2 proposals & votes while protecting `human_pin` |
-| `northstar_step_upsert` | *(MCP)* | Pin, create, or update a single roadmap step and optionally sync immediately |
-| `northstar_sync` | `sync --file <path>` | Publish across GitHub Wiki, Labels, Milestones, idempotent Issues, Discussions, and Projects v2 (`full-auto` default) |
+| `northstar_step_upsert` | *(MCP)* | Pin, create, or update a single roadmap step (loading from canonical branch storage) and optionally sync immediately |
+| `northstar_sync` | `sync --file <path> [--base-revision <sha>] [--wiki auto\|off] [--mode ...] [--dry-run] [--no-push]` | Optimistically concurrent canonical commit + Wiki projection + Labels, Milestones, idempotent Issues, Discussions, and Projects v2 (`full-auto` default) |
 | `northstar_swarm_statement` | `swarm-statement` | Emit customized Antigravity `/swarm` statement and Claude/Codex/Antigravity Round 1–2 prompts |
 | `northstar_webhook_route` | `webhook-route --event <e> --file <p>` | Route incoming GitHub Webhooks through the EIP Content-Based Router |
 
@@ -39,5 +40,6 @@ All tools run via the zero-dependency strict TypeScript MCP stdio server (`node 
 ## Related Concepts
 
 - [Northstar Overview](../getting-started/overview.md)
+- [Universal GitHub Wiki & Storage Contract](../architecture/wiki-contract.md)
 - [Event-Driven Webhook Router](../architecture/webhook-router.md)
 - [Design Patterns & Strict TypeScript](../architecture/patterns.md)
