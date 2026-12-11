@@ -7,7 +7,7 @@
 ```yaml
 schema_version: 1
 repo: ryanhelms/northstar
-last_run_at: "2026-12-11T04:22:37.338Z"
+last_run_at: "2026-12-11T04:23:49.730Z"
 last_analyzed_sha: 63e0e8a
 autonomy_mode: full-auto
 north_stars:

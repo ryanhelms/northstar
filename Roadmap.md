@@ -1,7 +1,7 @@
 # Living Roadmap — `ryanhelms/northstar`
 
 > Generated deterministically by **Northstar v0.3.0** from [Trajectory](Trajectory) and [Roadmap-Registry](Roadmap-Registry).
-> **Last run:** `2026-12-11T04:22:37.338Z` · **Analyzed SHA:** `63e0e8a` · **Autonomy:** `full-auto` · **Peers:** `hybrid (Antigravity + Claude + Codex)`
+> **Last run:** `2026-12-11T04:23:49.730Z` · **Analyzed SHA:** `63e0e8a` · **Autonomy:** `full-auto` · **Peers:** `hybrid (Antigravity + Claude + Codex)`
 
 ## North Star Scorecard
 
