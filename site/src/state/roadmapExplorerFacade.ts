@@ -191,10 +191,10 @@ export const REFERENCE_NORTHSTAR_REGISTRY: RoadmapRegistry = {
       synergizes_with: ['rm-004'],
       superseded_by: null,
       exit_criteria: [
-        'Crawls >= 5 repositories sharing the Northstar wiki contract',
+        'Crawls >= 3 repositories sharing the Northstar wiki contract',
         'Renders cross-repo dependency edges and shared blockers',
       ],
-      revisit_trigger: 'When 5+ repositories adopt Northstar /wiki/Trajectory',
+      revisit_trigger: 'When >= 3 repositories adopt Northstar /wiki/Trajectory',
       human_pin: false,
       shipped_evidence: [],
       github: { issue: null, pr: null, milestone: null, discussion: null, project_item_id: null },

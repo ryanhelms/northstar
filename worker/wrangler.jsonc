@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "northstar-webhook",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-10",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "REPO_ROUTER",
+        "class_name": "RepoRouterDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["RepoRouterDO"]
+    }
+  ],
+  "vars": {
+    "ALLOWED_REPOS": "ryanhelms/northstar,ryanhelms/agent-bus,ryanhelms/rulebook,ryanhelms/plugin-forge",
+    "BURST_WINDOW_MS": "300000",
+    "PAUSE_DISPATCH": "false"
+  }
+}

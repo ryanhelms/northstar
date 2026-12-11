@@ -8,6 +8,8 @@ site/dist/
 site/.wrangler/
 site/.wrangler-ci.json
 site/.hallmark/
+worker/node_modules/
+worker/.wrangler/
 .env
 .env.*
 .DS_Store

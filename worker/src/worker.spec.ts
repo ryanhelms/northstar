@@ -1,0 +1,234 @@
+import { describe, expect, it } from 'vitest';
+import {
+  signAgentBusWebhookSignature,
+  signGitHubSignature256,
+} from '../../lib/core/webhook-router.mts';
+import {
+  AgentBusIngressAdapter,
+  GitHubRepositoryDispatchAdapter,
+  RecipientListDispatcher,
+} from './dispatchers.ts';
+import { handleWorkerFetch, type HandlerEnv } from './router-handler.ts';
+import type { DurableProcessResult, DurableRepoStatus } from './repo-router-do.ts';
+import { WebhookProcessor, type IncomingWebhookRequest } from '../../lib/core/webhook-router.mts';
+
+/** In-memory DurableObjectNamespace test double exercising handleWorkerFetch end-to-end. */
+function createMockEnv(overrides: Partial<HandlerEnv> = {}): HandlerEnv {
+  const seenDeliveries = new Set<string>();
+  const busDeliveries = new Set<string>();
+  const processor = new WebhookProcessor();
+
+  const stub = {
+    async processDelivery(req: IncomingWebhookRequest): Promise<DurableProcessResult> {
+      if (seenDeliveries.has(req.deliveryId)) {
+        const probe = await processor.process({ ...req, deliveryId: `${req.deliveryId}:probe` });
+        return {
+          decision: { ...probe, accepted: false, duplicate: true, ruleMatched: 'duplicate-delivery-ignored', dispatches: [] },
+          persisted: true,
+          queuedForBurst: false,
+          paused: false,
+          outboundResults: [],
+        };
+      }
+      const decision = await processor.process(req);
+      seenDeliveries.add(req.deliveryId);
+      const queuedForBurst = decision.dispatches.some((d) => d.target === 'debounce-aggregator');
+      return { decision, persisted: true, queuedForBurst, paused: false, outboundResults: [] };
+    },
+    async recordAgentBusEvent(input: { deliveryId: string }) {
+      if (busDeliveries.has(input.deliveryId)) return { ok: true as const, duplicate: true };
+      busDeliveries.add(input.deliveryId);
+      return { ok: true as const, duplicate: false };
+    },
+    async getStatus(): Promise<DurableRepoStatus> {
+      return {
+        deliveryCount: seenDeliveries.size,
+        pendingBurstCount: 0,
+        deadLetterCount: 0,
+        agentBusEventCount: busDeliveries.size,
+        paused: false,
+      };
+    },
+  };
+
+  return {
+    ALLOWED_REPOS: 'ryanhelms/northstar,ryanhelms/agent-bus',
+    BURST_WINDOW_MS: '300000',
+    PAUSE_DISPATCH: 'false',
+    GITHUB_WEBHOOK_SECRET: 'gh-test-secret',
+    AGENT_BUS_WEBHOOK_SECRET: 'bus-test-secret',
+    ADMIN_STATUS_TOKEN: 'admin-token-xyz',
+    REPO_ROUTER: {
+      getByName: () => stub,
+    },
+    ...overrides,
+  };
+}
+
+describe('Northstar Cloudflare Webhook Router Worker', () => {
+  it('serves /health cleanly without exposing secrets', async () => {
+    const res = await handleWorkerFetch(new Request('https://webhook.northstar.helms.ai/health'), createMockEnv());
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { ok: boolean; worker: string; allowedRepoCount: number };
+    expect(body.ok).toBe(true);
+    expect(body.worker).toBe('northstar-webhook');
+    expect(body.allowedRepoCount).toBe(2);
+    expect(JSON.stringify(body)).not.toContain('gh-test-secret');
+  });
+
+  it('fails closed (503) when GITHUB_WEBHOOK_SECRET is missing and rejects bad signatures (401) & unapproved repos (403)', async () => {
+    const payload = JSON.stringify({
+      action: 'published',
+      repository: { full_name: 'ryanhelms/northstar' },
+      sender: { login: 'ryanhelms', type: 'User' },
+      release: { tag_name: 'v0.2.0' },
+    });
+
+    const noSecret = await handleWorkerFetch(
+      new Request('https://webhook.northstar.helms.ai/webhooks/github', { method: 'POST', body: payload }),
+      createMockEnv({ GITHUB_WEBHOOK_SECRET: undefined }),
+    );
+    expect(noSecret.status).toBe(503);
+
+    const badSig = await handleWorkerFetch(
+      new Request('https://webhook.northstar.helms.ai/webhooks/github', {
+        method: 'POST',
+        headers: { 'x-github-event': 'release', 'x-hub-signature-256': 'sha256=deadbeef' },
+        body: payload,
+      }),
+      createMockEnv(),
+    );
+    expect(badSig.status).toBe(401);
+
+    const evilPayload = JSON.stringify({
+      action: 'published',
+      repository: { full_name: 'stranger/unapproved-repo' },
+      sender: { login: 'stranger', type: 'User' },
+      release: { tag_name: 'v1.0.0' },
+    });
+    const evilSig = await signGitHubSignature256(evilPayload, 'gh-test-secret');
+    const forbidden = await handleWorkerFetch(
+      new Request('https://webhook.northstar.helms.ai/webhooks/github', {
+        method: 'POST',
+        headers: { 'x-github-event': 'release', 'x-hub-signature-256': evilSig },
+        body: evilPayload,
+      }),
+      createMockEnv(),
+    );
+    expect(forbidden.status).toBe(403);
+  });
+
+  it('accepts signed GitHub webhooks, deduplicates retries, and verifies /webhooks/agent-bus signatures', async () => {
+    const env = createMockEnv();
+    const payload = JSON.stringify({
+      action: 'published',
+      repository: { full_name: 'ryanhelms/northstar' },
+      sender: { login: 'ryanhelms', type: 'User' },
+      release: { tag_name: 'v0.2.0' },
+    });
+    const sig = await signGitHubSignature256(payload, 'gh-test-secret');
+
+    const first = await handleWorkerFetch(
+      new Request('https://webhook.northstar.helms.ai/webhooks/github', {
+        method: 'POST',
+        headers: {
+          'x-github-event': 'release',
+          'x-github-delivery': 'del-100',
+          'x-hub-signature-256': sig,
+        },
+        body: payload,
+      }),
+      env,
+    );
+    expect(first.status).toBe(202);
+    const firstJson = (await first.json()) as { ruleMatched: string; accepted: boolean };
+    expect(firstJson.accepted).toBe(true);
+    expect(firstJson.ruleMatched).toBe('release-published-horizon-swarm');
+
+    const retry = await handleWorkerFetch(
+      new Request('https://webhook.northstar.helms.ai/webhooks/github', {
+        method: 'POST',
+        headers: {
+          'x-github-event': 'release',
+          'x-github-delivery': 'del-100',
+          'x-hub-signature-256': sig,
+        },
+        body: payload,
+      }),
+      env,
+    );
+    expect(retry.status).toBe(200);
+    const retryJson = (await retry.json()) as { duplicate: boolean };
+    expect(retryJson.duplicate).toBe(true);
+
+    // Verified agent-bus WebhookExtension delivery
+    const busBody = JSON.stringify({ repo: 'ryanhelms/northstar', room: 'roadmap-northstar', kind: 'post' });
+    const ts = String(Math.floor(Date.now() / 1000));
+    const busSig = await signAgentBusWebhookSignature(busBody, ts, 'bus-test-secret');
+    const busRes = await handleWorkerFetch(
+      new Request('https://webhook.northstar.helms.ai/webhooks/agent-bus', {
+        method: 'POST',
+        headers: {
+          'x-agent-bus-event': 'post',
+          'x-agent-bus-delivery': 'bus-1',
+          'x-agent-bus-timestamp': ts,
+          'x-agent-bus-signature-256': busSig,
+        },
+        body: busBody,
+      }),
+      env,
+    );
+    expect(busRes.status).toBe(202);
+
+    // Authenticated status endpoint reports DO counters
+    const statusRes = await handleWorkerFetch(
+      new Request('https://webhook.northstar.helms.ai/status/ryanhelms/northstar', {
+        headers: { authorization: 'Bearer admin-token-xyz' },
+      }),
+      env,
+    );
+    expect(statusRes.status).toBe(200);
+    const statusJson = (await statusRes.json()) as { status: DurableRepoStatus };
+    expect(statusJson.status.deliveryCount).toBe(1);
+    expect(statusJson.status.agentBusEventCount).toBe(1);
+  });
+
+  it('fans out via RecipientListDispatcher with per-target fault isolation', async () => {
+    const calls: string[] = [];
+    const mockFetch: typeof fetch = async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      calls.push(url);
+      if (url.includes('agent-bus.example')) {
+        return new Response('upstream unavailable', { status: 503 });
+      }
+      return new Response(null, { status: 204 });
+    };
+
+    const dispatcher = new RecipientListDispatcher([
+      new AgentBusIngressAdapter('https://agent-bus.example/ingress', 'bus-secret'),
+      new GitHubRepositoryDispatchAdapter('gh-token'),
+    ]);
+
+    const results = await dispatcher.fanOut(
+      {
+        repo: 'ryanhelms/northstar',
+        deliveryId: 'del-fanout-1',
+        ruleMatched: 'release-published-horizon-swarm',
+        dispatches: [
+          {
+            target: 'tri-agent-swarm',
+            priority: 'immediate',
+            autonomyMode: 'full-auto',
+            repo: 'ryanhelms/northstar',
+            reason: 'Release published',
+          },
+        ],
+      },
+      mockFetch,
+    );
+
+    expect(calls.length).toBe(2);
+    expect(results.find((r) => r.channel === 'agent-bus-ingress')?.ok).toBe(false);
+    expect(results.find((r) => r.channel === 'github-repository-dispatch')?.ok).toBe(true);
+  });
+});

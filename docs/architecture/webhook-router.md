@@ -12,7 +12,17 @@ stale_after: "2027-06-09T00:00:00Z"
 
 # Event-Driven Webhook Router
 
-`lib/core/webhook-router.mts` extends Northstar from on-demand and scheduled runs to a **reactive, event-driven architecture** deployable directly on Cloudflare Workers (`createWebhookFetchHandler`) using only Web Standard `Request`, `Response`, and `crypto.subtle`.
+`lib/core/webhook-router.mts` and the production Cloudflare Worker under `worker/` (`northstar-webhook`) extend Northstar from on-demand and scheduled runs into a **reactive, stateful event-driven architecture** powered by Web Standard `Request`, `Response`, `crypto.subtle`, and per-repository SQLite **Durable Objects** (`RepoRouterDO`).
+
+## Production Worker Architecture (`worker/`)
+
+- **Endpoints:**
+  - `GET /health` — Readiness & allowlist count (never leaks secrets).
+  - `POST /webhooks/github` — Bounded `256 KiB` body read, fail-closed `GITHUB_WEBHOOK_SECRET` check (`503`), Web Crypto HMAC-SHA256 verification (`401`), explicit `ALLOWED_REPOS` allowlist (`403`), per-repo `RepoRouterDO` RPC (`env.REPO_ROUTER.getByName(repo)`).
+  - `POST /webhooks/agent-bus` — Verifies `X-Agent-Bus-Signature-256` + `X-Agent-Bus-Timestamp` replay-skew window and records verified bus events in `RepoRouterDO`.
+  - `GET /status/:owner/:repo` — Constant-time bearer-token-protected per-repo delivery, burst queue, and DLQ counters.
+- **SQLite Durable Object (`RepoRouterDO`):** Persists `deliveries` (cross-isolate `IdempotencyLedger` written **before** `202` ack), `burst_queue` (flushed via Durable Object `alarm()`), `dead_letters`, and `agent_bus_events`.
+- **Recipient List Outbound Adapters (`worker/src/dispatchers.ts`):** Fault-isolated fan-out to `AgentBusIngressAdapter` (signed `X-Agent-Bus-Signature-256`) and `GitHubRepositoryDispatchAdapter` (`northstar-webhook-event`), with `PAUSE_DISPATCH` Control Bus kill-switch.
 
 ## Admission & Routing Pipeline
 

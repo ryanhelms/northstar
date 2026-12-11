@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import test from 'node:test';
 import {
@@ -103,4 +106,50 @@ test('serveAgentBusExtension handles stdio JSON-RPC frames until shutdown', asyn
   assert.equal(replies.length, 2);
   assert.equal(replies[0]?.result.protocol_version, 1);
   assert.equal(replies[1]?.result.ok, true);
+});
+
+test('AgentBusSubprocessWorker persists inbound spool across restarts and requeues on nackInbound', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ns-spool-'));
+  const spoolPath = path.join(dir, 'inbound.json');
+  try {
+    const processor = new WebhookProcessor();
+    const decision = await processor.process({
+      event: 'release',
+      deliveryId: 'spool-del-1',
+      rawBody: '{}',
+      payload: {
+        action: 'published',
+        repository: { full_name: 'ryanhelms/northstar' },
+        sender: { login: 'ryanhelms', type: 'User' },
+        release: { tag_name: 'v0.2.0' },
+      },
+    });
+
+    const w1 = new AgentBusSubprocessWorker({ extensionName: 'northstar-bridge', spoolPath });
+    await w1.handleMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocol_version: 1 } });
+    const queued = w1.enqueueWebhookDecision(decision);
+    assert.ok(queued.length >= 1);
+
+    // Poll moves items to in-flight, still persisted in spool until ackInbound
+    const polled1 = await w1.handleMessage({ jsonrpc: '2.0', id: 2, method: 'pollInbound', params: {} });
+    const items1 = (polled1?.result as { items: Array<{ id: string }> }).items;
+    assert.equal(items1.length, queued.length);
+
+    // Nack first item -> requeued immediately
+    await w1.handleMessage({ jsonrpc: '2.0', method: 'nackInbound', params: { id: items1[0]!.id, reason: 'retry' } });
+
+    // Simulate process restart from spoolPath (un-acked items survive restart!)
+    const w2 = new AgentBusSubprocessWorker({ extensionName: 'northstar-bridge', spoolPath });
+    await w2.handleMessage({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocol_version: 1 } });
+    const polled2 = await w2.handleMessage({ jsonrpc: '2.0', id: 2, method: 'pollInbound', params: {} });
+    const items2 = (polled2?.result as { items: Array<{ id: string }> }).items;
+    assert.equal(items2.length, queued.length);
+
+    // Ack all clears spool cleanly
+    await w2.handleMessage({ jsonrpc: '2.0', method: 'ackInbound', params: { ids: items2.map((i) => i.id) } });
+    const remaining = JSON.parse(fs.readFileSync(spoolPath, 'utf8')) as unknown[];
+    assert.equal(remaining.length, 0);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

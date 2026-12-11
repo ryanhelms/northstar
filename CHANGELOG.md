@@ -2,6 +2,17 @@
 
 All notable changes to `northstar` will be documented in this file.
 
+## [0.2.0] - 2026-12-11
+
+### Added
+- Production Cloudflare Webhook Router Worker (`worker/`) with per-repository SQLite Durable Object (`RepoRouterDO`), alarm-driven burst coalescing, fail-closed HMAC-SHA256 verification, repository allowlist, `/webhooks/agent-bus` endpoint, and fault-isolated Recipient List outbound dispatchers (`GitHubRepositoryDispatchAdapter`, `AgentBusIngressAdapter`), plus `.github/workflows/deploy-webhook-worker.yml`.
+- Deployable & installable `northstar-bridge` `agent-bus` extension package (`scripts/package-extension.mts` + `.github/workflows/release-extension.yml`) emitting `northstar-bridge-vX.Y.Z.tar.gz`, `extension.json` (`schema_version: 1`, `protocol_version: 1`), and `checksums.txt` aligned with `agent-bus` NATS JetStream KV/Object Store persistence.
+- Crash-safe disk-backed inbound spooling (`--spool` / `NORTHSTAR_EXTENSION_SPOOL`) in `AgentBusSubprocessWorker` with `ackInbound` deletion and `nackInbound`/restart recovery.
+
+### Fixed
+- Automatically close newly created `shipped` GitHub Issues during `northstar_sync`, and distinguish disabled wikis vs uninitialized wikis vs clone/auth failures.
+- Aligned `northstar.helms.ai` workbench portfolio trigger (`>= 3 repositories`) with `Trajectory.md` and hardened headless Codex invocations with `--ignore-user-config`.
+
 ## [0.1.0] - 2026-12-11
 
 ### Added
